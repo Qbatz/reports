@@ -60,39 +60,6 @@ public class BillingRulesService {
                 hasGracePeriod, gracePeriodDays, typeOfBilling, billingModel);
     }
 
-//    public BillingDates getBillingDatesByPeriod(String period, BillingRules billingRules) {
-//
-//        PeriodEnum periodEnum;
-//        try {
-//            periodEnum = PeriodEnum.valueOf(period);
-//        } catch (Exception e) {
-//            throw new BadRequestException("Invalid period");
-//        }
-//
-//        if (billingRules == null){
-//            throw new BadRequestException("Billing rules not found");
-//        }
-//
-//        Date today = new Date();
-//
-//        BillingDates billingDates = computeBillingDates(billingRules, today);
-//
-//        if (PeriodEnum.THIS_MONTH.equals(periodEnum)) {
-//            return billingDates;
-//        } else if (PeriodEnum.LAST_MONTH.equals(periodEnum)) {
-//            Date lastMonthDate = DateUtils.getLastMonthDateByNoOfMonths(today, 1);
-//            return computeBillingDates(billingRules, lastMonthDate);
-//        } else if (PeriodEnum.LAST_3_MONTHS.equals(periodEnum)) {
-//            Date last3MonthsDate = DateUtils.getLastMonthDateByNoOfMonths(today, 3);
-//            return computeBillingDates(billingRules, last3MonthsDate);
-//        } else if (PeriodEnum.LAST_6_MONTHS.equals(periodEnum)) {
-//            Date last6MonthsDate = DateUtils.getLastMonthDateByNoOfMonths(today, 6);
-//            return computeBillingDates(billingRules, last6MonthsDate);
-//        }
-//
-//        return billingDates;
-//    }
-
     public BillingDates getBillingDatesByPeriod(String period, BillingRules billingRules) {
 
         PeriodEnum periodEnum;
@@ -113,8 +80,8 @@ public class BillingRulesService {
         int monthsToSubtract = switch (periodEnum) {
             case THIS_MONTH -> 0;
             case LAST_MONTH -> 1;
-            case LAST_3_MONTHS -> 2;
-            case LAST_6_MONTHS -> 5;
+            case LAST_3_MONTHS -> 3;
+            case LAST_6_MONTHS -> 6;
             default -> 0;
         };
 
@@ -126,9 +93,11 @@ public class BillingRulesService {
 
         BillingDates pastBillingDates = computeBillingDates(billingRules, pastDate);
 
+        BillingDates previousBillingDates = getPreviousMonthBillingDates(billingRules, currentBillingDates);
+
         return new BillingDates(
                 pastBillingDates.currentBillStartDate(),
-                currentBillingDates.currentBillEndDate(),
+                previousBillingDates.currentBillEndDate(),
                 currentBillingDates.dueDate(),
                 currentBillingDates.dueDays(),
                 currentBillingDates.hasGracePeriod(),
@@ -136,5 +105,10 @@ public class BillingRulesService {
                 currentBillingDates.typeOfBilling(),
                 currentBillingDates.billingModel()
         );
+    }
+
+    public BillingDates getPreviousMonthBillingDates(BillingRules billingRules, BillingDates currentBillingDates) {
+        Date previousCycleDate = DateUtils.addDaysToDate(currentBillingDates.currentBillStartDate(), -1);
+        return computeBillingDates(billingRules, previousCycleDate);
     }
 }
