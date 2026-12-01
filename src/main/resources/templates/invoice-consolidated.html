@@ -168,7 +168,11 @@
 
 <h1 class="report-title">Pending Collection Sheet</h1>
 <p class="report-subtitle"
-   th:text="${'Invoice Register' + (r.includeHostelName and r.hostelInformation != null and r.hostelInformation.hostelName != null ? ' · ' + r.hostelInformation.hostelName : '')}">
+   th:with="hi=${r.hostelInformation}, showHostel=${r.includeHostelName and hi != null and hi.hostelName != null}"
+   th:text="${'Invoice Register'
+        + (showHostel ? ' · ' + hi.hostelName : '')
+        + (showHostel and !#strings.isEmpty(hi.fullAddress) ? ' · ' + hi.fullAddress : '')
+        + (showHostel and !#strings.isEmpty(hi.mobile) ? ' · Ph: +91 ' + hi.mobile : '')}">
     Invoice Register
 </p>
 
