@@ -1531,6 +1531,8 @@ public class InvoiceService {
                 }
             }
         }
+        Map<String, BookingsV1> latestBookingByCustomerIdMap = latestBookings.stream()
+                .collect(Collectors.toMap(BookingsV1::getCustomerId, Function.identity()));
 
         if (includePaidInvoice == null){
             includePaidInvoice = false;
@@ -1581,7 +1583,8 @@ public class InvoiceService {
         invoices = invoices.stream()
                 .filter(i -> !InvoiceType.AMOUNT_HOLDING.name().equalsIgnoreCase(i.getInvoiceType()) &&
                         !InvoiceType.EB_HOLDING.name().equalsIgnoreCase(i.getInvoiceType()) &&
-                        !InvoiceType.SETTLEMENT.name().equalsIgnoreCase(i.getInvoiceType()))
+                        !InvoiceType.SETTLEMENT.name().equalsIgnoreCase(i.getInvoiceType()) &&
+                        !InvoiceType.BOOKING.name().equalsIgnoreCase(i.getInvoiceType()))
                 .filter(i -> PaymentStatus.PAID.name().equalsIgnoreCase(i.getPaymentStatus()) ||
                         PaymentStatus.PARTIAL_PAYMENT.name().equalsIgnoreCase(i.getPaymentStatus()) ||
                         PaymentStatus.PENDING.name().equalsIgnoreCase(i.getPaymentStatus()))
@@ -1706,7 +1709,8 @@ public class InvoiceService {
 
         List<EnumFilterRes> invoiceTypeFilters = Arrays.stream(InvoiceType.values())
                 .filter(i -> !InvoiceType.AMOUNT_HOLDING.equals(i) &&
-                        !InvoiceType.EB_HOLDING.equals(i) && !InvoiceType.SETTLEMENT.equals(i))
+                        !InvoiceType.EB_HOLDING.equals(i) && !InvoiceType.SETTLEMENT.equals(i) &&
+                        !InvoiceType.BOOKING.equals(i))
             .map(i -> new EnumFilterRes(i.name(),
                     NameUtils.capitalizeWordsWithUnderscore(i.name())))
             .toList();
@@ -1747,7 +1751,7 @@ public class InvoiceService {
                 for (Rooms room : roomsByFloor.getOrDefault(floor.getFloorId(), List.of())) {
 
                     List<InvBedRes> bedResponses = buildBedResponses(bedsByRoom, customerByBed,
-                            customersMap, invoicesByCustomer, room, includeEmptyBeds);
+                            customersMap, invoicesByCustomer, latestBookingByCustomerIdMap, room, includeEmptyBeds);
 
                     if (!includeEmptyBeds && bedResponses.isEmpty()) {
                         continue;
@@ -1799,7 +1803,7 @@ public class InvoiceService {
             for (Rooms room : rooms) {
 
                 List<InvBedRes> bedResponses = buildBedResponses(bedsByRoom, customerByBed,
-                        customersMap, invoicesByCustomer, room, includeEmptyBeds);
+                        customersMap, invoicesByCustomer, latestBookingByCustomerIdMap, room, includeEmptyBeds);
 
                 if (!includeEmptyBeds && bedResponses.isEmpty()) {
                     continue;
@@ -1943,6 +1947,7 @@ public class InvoiceService {
                                               Map<Integer, String> customerByBed,
                                               Map<String, Customers> customersMap,
                                               Map<String, List<InvoicesV1>> invoicesByCustomer,
+                                              Map<String, BookingsV1> latestBookingByCustomerIdMap,
                                               Rooms room, boolean includeEmptyBeds) {
 
         List<InvBedRes> bedResponses = new ArrayList<>();
@@ -1950,6 +1955,9 @@ public class InvoiceService {
         for (Beds bed : bedsByRoom.getOrDefault(room.getRoomId(), List.of())) {
 
             String customerId = customerByBed.get(bed.getBedId());
+
+            BookingsV1 latestBooking = latestBookingByCustomerIdMap
+                    .getOrDefault(customerId, null);
 
             Customers customer = customersMap.getOrDefault(customerId, null);
 
@@ -1966,10 +1974,14 @@ public class InvoiceService {
 
             int invoiceCount = customerInvoices.size();
 
-            double actualRent = 0;
+            double actualRent = latestBooking != null ? latestBooking.getRentAmount() : 0;
+            double totalRent = 0;
             double pendingRent = 0;
-            double ebAmount = 0;
-            double actualAdvance = 0;
+            double totalOtherAmount = 0;
+            double pendingOtherAmount = 0;
+            double totalEbAmount = 0;
+            double pendingEbAmount = 0;
+            double totalAdvance = 0;
             double pendingAdvance = 0;
             double pendingNonRefundable = 0;
             double totalActualAmount = 0;
@@ -1986,31 +1998,25 @@ public class InvoiceService {
                 double pendingAmount = totalAmount - invPaidAmount;
                 double deductionAmount = invoice.getDeductionAmount() != null ? invoice.getDeductionAmount() : 0;
 
-                List<com.smartstay.reports.dao.InvoiceItems> invoiceItems = invoice.getInvoiceItems();
-
                 if (InvoiceType.RENT.name().equalsIgnoreCase(invoice.getInvoiceType()) ||
-                        InvoiceType.REASSIGN_RENT.name().equalsIgnoreCase(invoice.getInvoiceType()) ||
-                        InvoiceType.OTHER.name().equalsIgnoreCase(invoice.getInvoiceType()) ||
-                        InvoiceType.EB.name().equalsIgnoreCase(invoice.getInvoiceType())){
-                    actualRent += totalAmount;
+                        InvoiceType.REASSIGN_RENT.name().equalsIgnoreCase(invoice.getInvoiceType())){
+                    totalRent += totalAmount;
                     pendingRent += pendingAmount;
-
-                    if (invoiceItems != null && !invoiceItems.isEmpty()){
-                        ebAmount += invoiceItems
-                                .stream()
-                                .filter(item ->  com.smartstay.reports.ennum.InvoiceItems.EB.name()
-                                        .equals(item.getInvoiceItem()))
-                                .mapToDouble(com.smartstay.reports.dao.InvoiceItems::getAmount)
-                                .sum();
-                    }
                 }
 
-                if (InvoiceType.BOOKING.name().equalsIgnoreCase(invoice.getInvoiceType()) ||
-                        InvoiceType.ADVANCE.name().equalsIgnoreCase(invoice.getInvoiceType()) ||
-                        InvoiceType.ADDITIONAL_ADVANCE.name().equalsIgnoreCase(invoice.getInvoiceType()) ||
-                        InvoiceType.AMOUNT_HOLDING.name().equalsIgnoreCase(invoice.getInvoiceType()) ||
-                        InvoiceType.EB_HOLDING.name().equalsIgnoreCase(invoice.getInvoiceType())) {
-                    actualAdvance += totalAmount;
+                if (InvoiceType.OTHER.name().equalsIgnoreCase(invoice.getInvoiceType())){
+                    totalOtherAmount += totalAmount;
+                    pendingOtherAmount += pendingAmount;
+                }
+
+                if (InvoiceType.EB.name().equalsIgnoreCase(invoice.getInvoiceType())){
+                    totalEbAmount += totalAmount;
+                    pendingEbAmount += pendingAmount;
+                }
+
+                if (InvoiceType.ADVANCE.name().equalsIgnoreCase(invoice.getInvoiceType()) ||
+                        InvoiceType.ADDITIONAL_ADVANCE.name().equalsIgnoreCase(invoice.getInvoiceType())) {
+                    totalAdvance += totalAmount;
                     pendingAdvance += pendingAmount;
                 }
 
@@ -2034,8 +2040,8 @@ public class InvoiceService {
                 }
             }
 
-            totalActualAmount = actualRent + actualAdvance;
-            totalPendingAmount = pendingRent + pendingAdvance;
+            totalActualAmount = totalRent + totalOtherAmount + totalEbAmount + totalAdvance;
+            totalPendingAmount = pendingRent + pendingOtherAmount + pendingEbAmount + pendingAdvance;
 
             String status = "Pending";
             if (totalPendingAmount == 0){
@@ -2065,8 +2071,9 @@ public class InvoiceService {
 
             bedResponses.add(new InvBedRes(bed.getBedId(), bed.getBedName(), tenantName, countryCode,
                     mobile, tenantProfilePic, tenantInitials, status, String.valueOf(actualRent), String.valueOf(pendingRent),
-                    String.valueOf(ebAmount), String.valueOf(pendingAdvance), String.valueOf(pendingNonRefundable),
-                    String.valueOf(totalPendingAmount), String.valueOf(invoiceCount), invoiceResponses));
+                    String.valueOf(pendingOtherAmount), String.valueOf(pendingEbAmount), String.valueOf(pendingAdvance),
+                    String.valueOf(pendingNonRefundable), String.valueOf(totalPendingAmount), String.valueOf(invoiceCount),
+                    invoiceResponses));
         }
 
         return bedResponses;
@@ -2113,8 +2120,10 @@ public class InvoiceService {
                         row.add(bedRes.actualRent());
                 case InvRegisterConsolidatedColumnUtils.PENDING_RENT ->
                         row.add(bedRes.pendingRent());
-                case InvRegisterConsolidatedColumnUtils.EB_AMOUNT ->
-                        row.add(bedRes.ebAmount());
+                case InvRegisterConsolidatedColumnUtils.PENDING_OTHER ->
+                        row.add(bedRes.pendingOther());
+                case InvRegisterConsolidatedColumnUtils.PENDING_EB ->
+                        row.add(bedRes.pendingEb());
                 case InvRegisterConsolidatedColumnUtils.PENDING_ADVANCE ->
                         row.add(bedRes.pendingAdvance());
                 case InvRegisterConsolidatedColumnUtils.PENDING_NON_REFUNDABLE ->

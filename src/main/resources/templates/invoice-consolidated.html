@@ -152,12 +152,12 @@
 <body th:with="r=${#ctx.getVariable('invoice-consolidated')},
                headers=${r.tableHeaders},
                rows=${r.columnData},
-               money='|Actual Rent|Pending Rent|Eb Amount|Pending Advance|Pending Non-Refundable|Total Pending Amount|',
+               money='|Actual Rent|Pending Rent|Pending Other|Pending Eb|Pending Advance|Pending Non-Refundable|Total Pending Amount|',
                fi=${headers.indexOf('Floor')},
                si=${headers.indexOf('Status')},
                ti=${headers.indexOf('Tenant Name')},
                grouped=${r.floors != null and !r.floors.isEmpty() and fi >= 0},
-               firstNum=${headers.^[#strings.contains('|Actual Rent|Pending Rent|Eb Amount|Pending Advance|Pending Non-Refundable|Total Pending Amount|Invoices|', '|' + #this + '|')]},
+               firstNum=${headers.^[#strings.contains('|Actual Rent|Pending Rent|Pending Other|Pending Eb|Pending Advance|Pending Non-Refundable|Total Pending Amount|Invoices|', '|' + #this + '|')]},
                lead=${firstNum != null ? headers.indexOf(firstNum) : headers.size()}">
 
 <!-- Reusable amount formatter: ₹7,500 / ₹7,500.50 / -₹500 -->
@@ -198,11 +198,6 @@
             th:class="${'c-' + #strings.replace(#strings.toLowerCase(h), ' ', '-')
                         + (#strings.contains(money, '|' + h + '|') ? ' num' : (h == 'Invoices' ? ' ctr' : ''))}">
             <th:block th:switch="${h}">
-                <th:block th:case="'Tenant Name'">Tenant Name</th:block>
-                <th:block th:case="'Eb Amount'">EB Amount</th:block>
-                <th:block th:case="'Pending Non-Refundable'">Pending Non-Refundable</th:block>
-                <th:block th:case="'Total Pending Amount'">Total Pending Amount</th:block>
-                <th:block th:case="'Invoices'">Invoices</th:block>
                 <th:block th:case="*" th:text="${h}">Floor</th:block>
             </th:block>
         </th>

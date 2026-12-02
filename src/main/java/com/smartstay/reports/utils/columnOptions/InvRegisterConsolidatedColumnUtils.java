@@ -14,7 +14,8 @@ public class InvRegisterConsolidatedColumnUtils {
     public static final String CONTACT_NUMBER = "Contact Number";
     public static final String ACTUAL_RENT = "Actual Rent";
     public static final String PENDING_RENT = "Pending Rent";
-    public static final String EB_AMOUNT = "Eb Amount";
+    public static final String PENDING_OTHER = "Pending Other";
+    public static final String PENDING_EB = "Pending Eb";
     public static final String PENDING_ADVANCE = "Pending Advance";
     public static final String PENDING_NON_REFUNDABLE = "Pending Non-Refundable";
     public static final String TOTAL_PENDING_AMOUNT = "Total Pending Amount";
@@ -30,10 +31,11 @@ public class InvRegisterConsolidatedColumnUtils {
                 new ColumnFilters(6, CONTACT_NUMBER, true),
                 new ColumnFilters(7, ACTUAL_RENT, true),
                 new ColumnFilters(8, PENDING_RENT, true),
-                new ColumnFilters(9, EB_AMOUNT, true),
-                new ColumnFilters(10, PENDING_ADVANCE, true),
-                new ColumnFilters(11, PENDING_NON_REFUNDABLE, true),
-                new ColumnFilters(12, TOTAL_PENDING_AMOUNT, true),
-                new ColumnFilters(13, INVOICES, true));
+                new ColumnFilters(9, PENDING_OTHER, true),
+                new ColumnFilters(10, PENDING_EB, true),
+                new ColumnFilters(11, PENDING_ADVANCE, true),
+                new ColumnFilters(12, PENDING_NON_REFUNDABLE, true),
+                new ColumnFilters(13, TOTAL_PENDING_AMOUNT, true),
+                new ColumnFilters(14, INVOICES, true));
     }
 }
