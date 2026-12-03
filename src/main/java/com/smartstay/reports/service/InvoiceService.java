@@ -1628,6 +1628,13 @@ public class InvoiceService {
         double outstandingAmount = 0;
         double totalBookingAmount = 0;
 
+        if (!includePaidInvoice){
+            totalTenants = invoices.stream()
+                    .map(InvoicesV1::getCustomerId)
+                    .collect(Collectors.toSet())
+                    .size();
+        }
+
         for (InvoicesV1 invoice : invoices){
 
             double totalAmount = invoice.getTotalAmount() != null ? invoice.getTotalAmount() : 0.0;
@@ -1741,7 +1748,8 @@ public class InvoiceService {
                 for (Rooms room : roomsByFloor.getOrDefault(floor.getFloorId(), List.of())) {
 
                     List<InvBedRes> bedResponses = buildBedResponses(bedsByRoom, customerByBed,
-                            customersMap, invoicesByCustomer, latestBookingByCustomerIdMap, room, includeEmptyBeds);
+                            customersMap, invoicesByCustomer, latestBookingByCustomerIdMap, room, includeEmptyBeds,
+                            includePaidInvoice);
 
                     if (!includeEmptyBeds && bedResponses.isEmpty()) {
                         continue;
@@ -1793,7 +1801,8 @@ public class InvoiceService {
             for (Rooms room : rooms) {
 
                 List<InvBedRes> bedResponses = buildBedResponses(bedsByRoom, customerByBed,
-                        customersMap, invoicesByCustomer, latestBookingByCustomerIdMap, room, includeEmptyBeds);
+                        customersMap, invoicesByCustomer, latestBookingByCustomerIdMap, room, includeEmptyBeds,
+                        includePaidInvoice);
 
                 if (!includeEmptyBeds && bedResponses.isEmpty()) {
                     continue;
@@ -1934,7 +1943,8 @@ public class InvoiceService {
                                               Map<String, Customers> customersMap,
                                               Map<String, List<InvoicesV1>> invoicesByCustomer,
                                               Map<String, BookingsV1> latestBookingByCustomerIdMap,
-                                              Rooms room, boolean includeEmptyBeds) {
+                                              Rooms room, boolean includeEmptyBeds,
+                                              boolean includePaidInvoice) {
 
         List<InvBedRes> bedResponses = new ArrayList<>();
 
@@ -1955,6 +1965,11 @@ public class InvoiceService {
                     .toList();
 
             if (!includeEmptyBeds && customer == null) {
+                continue;
+            }
+
+            if (!includePaidInvoice && customer != null
+                    && customerInvoices.isEmpty()) {
                 continue;
             }
 
