@@ -114,6 +114,7 @@
         .st-paid    { color: #15803D !important; }
         .st-vacant  { color: #1D4ED8 !important; }
         .st-refund  { color: #7E22CE !important; }
+        .st-noinvoice { color: #6B7280 !important; }
 
         /* ---------- Subtotal and grand total ---------- */
         table.grid tr.subtotal td {
@@ -226,7 +227,8 @@
                                               : (v == 'Partially Paid' ? 'st-partial'
                                               : (v == 'Paid' ? 'st-paid'
                                               : (v == 'Vacant' ? 'st-vacant'
-                                              : (v == 'Refund' ? 'st-refund' : '')))))
+                                              : (v == 'Refund' ? 'st-refund'
+                                              : (v == 'No Invoice' ? 'st-noinvoice' : ''))))))
                           : (h == 'Total Pending Amount' ? 'num strong'
                           : (#strings.contains(money, '|' + h + '|') ? 'num'
                           : (h == 'Invoices' ? 'ctr' : '')))))}">

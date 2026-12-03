@@ -2028,6 +2028,10 @@ public class InvoiceService {
                 status = "Refund";
             }
 
+            if (customer != null && customerInvoices.isEmpty()){
+                status = "No Invoice";
+            }
+
             String tenantName = null;
             String countryCode = null;
             String mobile = null;
