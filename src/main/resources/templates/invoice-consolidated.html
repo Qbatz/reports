@@ -146,9 +146,11 @@
     Context variable: "invoice-consolidated" -> InvConsolidatedPdfRes.
     The name contains a hyphen, so it is read through #ctx.getVariable(...).
 
-    Rows come from columnData (one List per bed, values in the same order as
-    tableHeaders; the trailing invoices list is ignored). Floor subtotals are
-    computed from columnData when the response is grouped by floor.
+    Rows come from columnData (one Map per bed, keyed by column name as in
+    tableHeaders; the "invoiceList" entry is ignored). Cells are read by name,
+    e.g. row['Floor'], never by position. For a key held in a variable use
+    row.get(h): SpEL reads row[h] as the literal key "h". Floor subtotals are computed from
+    columnData when the response is grouped by floor.
 -->
 <body th:with="r=${#ctx.getVariable('invoice-consolidated')},
                headers=${r.tableHeaders},
@@ -161,10 +163,10 @@
                firstNum=${headers.^[#strings.contains('|Actual Rent|Pending Rent|Pending Other|Pending Eb|Pending Advance|Pending Non-Refundable|Total Pending Amount|Invoices|', '|' + #this + '|')]},
                lead=${firstNum != null ? headers.indexOf(firstNum) : headers.size()}">
 
-<!-- Reusable amount formatter: ₹7,500 / ₹7,500.50 / -₹500 -->
+<!-- Reusable amount formatter, Indian numbering: ₹7,500 / ₹12,34,567.50 / -₹500 -->
 <th:block th:if="${false}">
     <span th:fragment="amt(n)"
-          th:text="${(n &lt; 0 ? '-' : '') + '₹' + #numbers.formatDecimal(n &lt; 0 ? -n : n, 1, 'COMMA', n % 1 == 0 ? 0 : 2, 'POINT')}">₹0</span>
+          th:text="${T(com.smartstay.reports.utils.CurrencyUtils).formatInr(n)}">₹0</span>
 </th:block>
 
 <h1 class="report-title">Pending Collection Sheet</h1>
@@ -211,16 +213,16 @@
     </tr>
 
     <th:block th:each="row, st : ${rows}"
-              th:with="floorName=${fi >= 0 ? row[fi] : null},
-                       prevFloor=${st.first or fi &lt; 0 ? null : rows[st.index - 1][fi]},
-                       nextFloor=${st.last or fi &lt; 0 ? null : rows[st.index + 1][fi]},
+              th:with="floorName=${fi >= 0 ? row['Floor'] : null},
+                       prevFloor=${st.first or fi &lt; 0 ? null : rows[st.index - 1]['Floor']},
+                       nextFloor=${st.last or fi &lt; 0 ? null : rows[st.index + 1]['Floor']},
                        groupStart=${!grouped or st.first or prevFloor != floorName},
-                       isVacant=${(si >= 0 and row[si] == 'Vacant') or (si &lt; 0 and ti >= 0 and row[ti] == null)}">
+                       isVacant=${(si >= 0 and row['Status'] == 'Vacant') or (si &lt; 0 and ti >= 0 and row['Tenant Name'] == null)}">
 
         <!-- Bed row -->
         <tr>
             <td th:each="h, cs : ${headers}"
-                th:with="v=${row[cs.index]}"
+                th:with="v=${row.get(h)}"
                 th:class="${h == 'Floor' ? 'floor'
                           : (h == 'Room' or h == 'Bed' or h == 'Tenant Name' ? 'strong'
                           : (h == 'Status' ? (v == 'Pending' ? 'st-pending'
@@ -255,18 +257,18 @@
         <!-- Floor subtotal (after the last bed of each floor) -->
         <tr class="subtotal"
             th:if="${grouped and r.includeSubTotals and (st.last or nextFloor != floorName)}"
-            th:with="grp=${rows.?[#this[#ctx.getVariable('fi')] == #ctx.getVariable('floorName')]}">
+            th:with="grp=${rows.?[#this['Floor'] == #ctx.getVariable('floorName')]}">
             <td th:if="${lead > 0}" th:colspan="${lead}" th:text="${floorName + ' subtotal'}">Ground Floor subtotal</td>
             <td th:each="h, cs : ${headers}"
                 th:if="${cs.index >= lead}"
-                th:with="ci=${cs.index}"
+                th:with="ci=${h}"
                 th:class="${#strings.contains(money, '|' + h + '|') ? 'num' : (h == 'Invoices' ? 'ctr' : '')}">
                 <th:block th:if="${#strings.contains(money, '|' + h + '|')}"
-                          th:with="n=${#aggregates.sum(grp.![T(java.lang.Double).parseDouble(#this[#ctx.getVariable('ci')])]).doubleValue()}">
+                          th:with="n=${#aggregates.sum(grp.![#this[#ctx.getVariable('ci')] != null ? T(java.lang.Double).parseDouble(#this[#ctx.getVariable('ci')]) : 0.0]).doubleValue()}">
                     <th:block th:replace="~{:: amt(${n})}"/>
                 </th:block>
                 <th:block th:if="${h == 'Invoices'}"
-                          th:text="${#numbers.formatInteger(#aggregates.sum(grp.![T(java.lang.Double).parseDouble(#this[#ctx.getVariable('ci')])]), 1)}">2</th:block>
+                          th:text="${#numbers.formatInteger(#aggregates.sum(grp.![#this[#ctx.getVariable('ci')] != null ? T(java.lang.Double).parseDouble(#this[#ctx.getVariable('ci')]) : 0.0]), 1)}">2</th:block>
             </td>
         </tr>
     </th:block>
@@ -278,14 +280,14 @@
         <td th:if="${lead > 0}" th:colspan="${lead}">Grand Total</td>
         <td th:each="h, cs : ${headers}"
             th:if="${cs.index >= lead}"
-            th:with="ci=${cs.index}"
+            th:with="ci=${h}"
             th:class="${#strings.contains(money, '|' + h + '|') ? 'num' : (h == 'Invoices' ? 'ctr' : '')}">
             <th:block th:if="${#strings.contains(money, '|' + h + '|')}"
-                      th:with="n=${#aggregates.sum(rows.![T(java.lang.Double).parseDouble(#this[#ctx.getVariable('ci')])]).doubleValue()}">
+                      th:with="n=${#aggregates.sum(rows.![#this[#ctx.getVariable('ci')] != null ? T(java.lang.Double).parseDouble(#this[#ctx.getVariable('ci')]) : 0.0]).doubleValue()}">
                 <th:block th:replace="~{:: amt(${n})}"/>
             </th:block>
             <th:block th:if="${h == 'Invoices'}"
-                      th:text="${#numbers.formatInteger(#aggregates.sum(rows.![T(java.lang.Double).parseDouble(#this[#ctx.getVariable('ci')])]), 1)}">8</th:block>
+                      th:text="${#numbers.formatInteger(#aggregates.sum(rows.![#this[#ctx.getVariable('ci')] != null ? T(java.lang.Double).parseDouble(#this[#ctx.getVariable('ci')]) : 0.0]), 1)}">8</th:block>
         </td>
     </tr>
     </tbody>
