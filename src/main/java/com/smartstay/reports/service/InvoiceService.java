@@ -12,6 +12,7 @@ import com.smartstay.reports.dto.invoice.EBItems;
 import com.smartstay.reports.dto.settlement.*;
 import com.smartstay.reports.ennum.*;
 import com.smartstay.reports.exceptions.BadRequestException;
+import com.smartstay.reports.filterOptions.invoice.InvoiceConsolidatedFilterOptions;
 import com.smartstay.reports.payloads.invoice.InvConsolidatedViewPayload;
 import com.smartstay.reports.payloads.table.TableColumnPayload;
 import com.smartstay.reports.repositories.InvoicesV1Repository;
@@ -1689,39 +1690,16 @@ public class InvoiceService {
                         i.getUserId()))
                 .toList();
 
-        List<EnumFilterRes> periodFilters = Arrays.stream(PeriodEnum.values())
-                .map(i -> new EnumFilterRes(i.name(), i.getLabel()))
-                .toList();
-
-        List<EnumFilterRes> paymentStatusFilters = Arrays.stream(PaymentStatus.values())
-                .filter(i -> PaymentStatus.PAID.equals(i) || PaymentStatus.PARTIAL_PAYMENT.equals(i)
-                        || PaymentStatus.PENDING.equals(i))
-                .map(i -> new EnumFilterRes(i.name(), i.getDisplayName()))
-                .toList();
-
-        List<EnumFilterRes> invoiceModeFilters = Arrays.stream(InvoiceMode.values())
-                .map(i -> new EnumFilterRes(i.name(),
-                        NameUtils.capitalizeWordsWithUnderscore(i.name())))
-                .toList();
-
-        List<EnumFilterRes> invoiceTypeFilters = Arrays.stream(InvoiceType.values())
-                .filter(i -> !InvoiceType.AMOUNT_HOLDING.equals(i) &&
-                        !InvoiceType.EB_HOLDING.equals(i) && !InvoiceType.SETTLEMENT.equals(i) &&
-                        !InvoiceType.BOOKING.equals(i))
-            .map(i -> new EnumFilterRes(i.name(),
-                    NameUtils.capitalizeWordsWithUnderscore(i.name())))
-            .toList();
-
         List<FloorsFilterRes> floorsFilters = allFloors.stream()
                 .map(i -> new FloorsFilterRes(i.getFloorId(), i.getFloorName()))
                 .toList();
 
-        List<EnumFilterRes> groupByFilters = Arrays.stream(GroupByEnum.values())
-                .map(i -> new EnumFilterRes(i.name(), i.getLabel()))
-                .toList();
+        InvoiceConsolidatedFilterOptions filterOptions = new InvoiceConsolidatedFilterOptions();
 
-        InvConsolidatedFiltersRes filtersRes = new InvConsolidatedFiltersRes(createdByFilters, periodFilters,
-                paymentStatusFilters, invoiceModeFilters, invoiceTypeFilters, floorsFilters, groupByFilters);
+        InvConsolidatedFiltersRes filtersRes = new InvConsolidatedFiltersRes(
+                createdByFilters, filterOptions.getPeriod(), filterOptions.getPaymentStatus(),
+                filterOptions.getInvoiceModes(), filterOptions.getInvoiceTypes(), floorsFilters,
+                filterOptions.getGroupBy());
 
         PaginationDataRes paginationData = isPaginated ?
                 new PaginationDataRes(page + 1, size, 0, 1)
@@ -1968,8 +1946,7 @@ public class InvoiceService {
                 continue;
             }
 
-            if (!includePaidInvoice && customer != null
-                    && customerInvoices.isEmpty()) {
+            if (!includePaidInvoice && customer != null && customerInvoices.isEmpty()) {
                 continue;
             }
 
