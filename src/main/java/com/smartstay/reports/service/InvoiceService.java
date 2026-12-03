@@ -2097,45 +2097,45 @@ public class InvoiceService {
         return data.subList(fromIndex, toIndex);
     }
 
-    private List<Object> buildColumnData(InvBedRes bedRes, String floorName, String roomName,
-                                         List<String> columnNames) {
+    private Map<String, Object> buildColumnData(InvBedRes bedRes, String floorName, String roomName,
+                                                List<String> columnNames) {
 
-        List<Object> row = new ArrayList<>();
+        Map<String, Object> row = new LinkedHashMap<>();
 
         for (String column : columnNames) {
             switch (column) {
                 case InvRegisterConsolidatedColumnUtils.FLOOR ->
-                        row.add(floorName);
+                        row.put(column, floorName);
                 case InvRegisterConsolidatedColumnUtils.ROOM ->
-                        row.add(roomName);
+                        row.put(column, roomName);
                 case InvRegisterConsolidatedColumnUtils.BED ->
-                        row.add(bedRes.bedName());
+                        row.put(column, bedRes.bedName());
                 case InvRegisterConsolidatedColumnUtils.TENANT_NAME ->
-                        row.add(bedRes.tenantName());
+                        row.put(column, bedRes.tenantName());
                 case InvRegisterConsolidatedColumnUtils.STATUS ->
-                        row.add(bedRes.status());
+                        row.put(column, bedRes.status());
                 case InvRegisterConsolidatedColumnUtils.CONTACT_NUMBER ->
-                        row.add(bedRes.tenantCountryCode() + " " + bedRes.tenantMobile());
+                        row.put(column, bedRes.tenantCountryCode() + " " + bedRes.tenantMobile());
                 case InvRegisterConsolidatedColumnUtils.ACTUAL_RENT ->
-                        row.add(bedRes.actualRent());
+                        row.put(column, bedRes.actualRent());
                 case InvRegisterConsolidatedColumnUtils.PENDING_RENT ->
-                        row.add(bedRes.pendingRent());
+                        row.put(column, bedRes.pendingRent());
                 case InvRegisterConsolidatedColumnUtils.PENDING_OTHER ->
-                        row.add(bedRes.pendingOther());
+                        row.put(column, bedRes.pendingOther());
                 case InvRegisterConsolidatedColumnUtils.PENDING_EB ->
-                        row.add(bedRes.pendingEb());
+                        row.put(column, bedRes.pendingEb());
                 case InvRegisterConsolidatedColumnUtils.PENDING_ADVANCE ->
-                        row.add(bedRes.pendingAdvance());
+                        row.put(column, bedRes.pendingAdvance());
                 case InvRegisterConsolidatedColumnUtils.PENDING_NON_REFUNDABLE ->
-                        row.add(bedRes.pendingNonRefundable());
+                        row.put(column, bedRes.pendingNonRefundable());
                 case InvRegisterConsolidatedColumnUtils.TOTAL_PENDING_AMOUNT ->
-                        row.add(bedRes.totalPendingAmount());
+                        row.put(column, bedRes.totalPendingAmount());
                 case InvRegisterConsolidatedColumnUtils.INVOICES ->
-                        row.add(bedRes.invoiceCount());
+                        row.put(column, bedRes.invoiceCount());
             }
         }
 
-        row.add(bedRes.invoices());
+        row.put("invoiceList", bedRes.invoices());
 
         return row;
     }
