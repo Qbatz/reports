@@ -103,7 +103,9 @@ public interface InvoicesV1Repository extends JpaRepository<InvoicesV1, String> 
     @Query("""
             SELECT i FROM invoicesv1 i
             WHERE i.hostelId = :hostelId
-            AND i.invoiceType != 'SETTLEMENT'
+            AND i.isCancelled = false
+            AND i.invoiceType NOT IN ('SETTLEMENT', 'AMOUNT_HOLDING', 'EB_HOLDING', 'BOOKING')
+            AND i.paymentStatus IN ('PAID', 'PARTIAL_PAYMENT', 'PENDING')
             AND (:customerIds IS NULL OR i.customerId IN :customerIds)
             AND (:paymentStatus IS NULL OR i.paymentStatus in (:paymentStatus))
             AND (:invoiceModes IS NULL OR i.invoiceMode IN :invoiceModes)

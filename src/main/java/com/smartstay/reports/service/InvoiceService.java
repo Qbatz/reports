@@ -1580,16 +1580,6 @@ public class InvoiceService {
                     .toList();
         }
 
-        invoices = invoices.stream()
-                .filter(i -> !InvoiceType.AMOUNT_HOLDING.name().equalsIgnoreCase(i.getInvoiceType()) &&
-                        !InvoiceType.EB_HOLDING.name().equalsIgnoreCase(i.getInvoiceType()) &&
-                        !InvoiceType.SETTLEMENT.name().equalsIgnoreCase(i.getInvoiceType()) &&
-                        !InvoiceType.BOOKING.name().equalsIgnoreCase(i.getInvoiceType()))
-                .filter(i -> PaymentStatus.PAID.name().equalsIgnoreCase(i.getPaymentStatus()) ||
-                        PaymentStatus.PARTIAL_PAYMENT.name().equalsIgnoreCase(i.getPaymentStatus()) ||
-                        PaymentStatus.PENDING.name().equalsIgnoreCase(i.getPaymentStatus()))
-                .toList();
-
         Map<String, List<InvoicesV1>> invoicesByCustomer = invoices.stream()
                 .collect(Collectors.groupingBy(InvoicesV1::getCustomerId));
 
@@ -1905,10 +1895,6 @@ public class InvoiceService {
             paymentStatus = Utils.capitalize(invoice.getPaymentStatus());
         }
 
-        if (invoice.isCancelled()) {
-            paymentStatus = "Cancelled";
-        }
-
         double totalAmount = invoice.getTotalAmount() != null ? invoice.getTotalAmount() : 0.0;
         double paidAmount = invoice.getPaidAmount() != null ? invoice.getPaidAmount() : 0.0;
         double pendingAmount = totalAmount - paidAmount;
@@ -1988,10 +1974,6 @@ public class InvoiceService {
             double totalPendingAmount = 0;
 
             for (InvoicesV1 invoice : customerInvoices) {
-
-                if (invoice.isCancelled()){
-                    continue;
-                }
 
                 double totalAmount = invoice.getTotalAmount() != null ? invoice.getTotalAmount() : 0;
                 double invPaidAmount = invoice.getPaidAmount() != null ? invoice.getPaidAmount() : 0;
