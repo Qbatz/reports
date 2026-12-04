@@ -1487,7 +1487,10 @@ public class InvoiceService {
         if (floorIds == null || floorIds.isEmpty()){
             floors = allFloors;
         } else {
-            floors = floorsService.getByFloorIds(new HashSet<>(floorIds));
+            Set<Integer> selectedFloorIds = new HashSet<>(floorIds);
+            floors = allFloors.stream()
+                    .filter(f -> selectedFloorIds.contains(f.getFloorId()))
+                    .toList();
         }
 
         if (floors != null && !floors.isEmpty()){
@@ -1513,6 +1516,8 @@ public class InvoiceService {
         boolean showEmptyBeds = includeEmptyBeds && search == null;
 
         List<BookingsV1> latestBookings = new ArrayList<>();
+        Set<String> bedCustomerIds = new HashSet<>();
+
         if (beds != null && !beds.isEmpty()){
 
             Set<Integer> bedIds = beds.stream()
@@ -1522,17 +1527,15 @@ public class InvoiceService {
             latestBookings = bookingsService
                     .getLatestBookingsByBedIds(bedIds);
 
-            Set<String> bedCustomerIds = latestBookings.stream()
+            bedCustomerIds = latestBookings.stream()
                     .map(BookingsV1::getCustomerId)
                     .collect(Collectors.toSet());
+        }
 
-            if (!bedCustomerIds.isEmpty()){
-                if (filteredCustomerIds != null){
-                    filteredCustomerIds.retainAll(bedCustomerIds);
-                } else {
-                    filteredCustomerIds = bedCustomerIds;
-                }
-            }
+        if (filteredCustomerIds != null){
+            filteredCustomerIds.retainAll(bedCustomerIds);
+        } else {
+            filteredCustomerIds = bedCustomerIds;
         }
 
         if (search != null){
@@ -1841,6 +1844,10 @@ public class InvoiceService {
             return null;
         }
 
+        if (PaymentStatus.PAID.name().equalsIgnoreCase(invoice.getPaymentStatus())){
+            return null;
+        }
+
         String name = "NA";
         String invoiceType = "NA";
         String dueAmount = "NA";
@@ -1953,6 +1960,7 @@ public class InvoiceService {
             List<InvConsolidatedRes> invoiceResponses = customerInvoices
                     .stream()
                     .map(i -> toInvConsolidatedRes(i, customer))
+                    .filter(Objects::nonNull)
                     .toList();
 
             if (!showEmptyBeds && customer == null) {
@@ -1963,7 +1971,7 @@ public class InvoiceService {
                 continue;
             }
 
-            int invoiceCount = customerInvoices.size();
+            int invoiceCount = invoiceResponses.size();
 
             double actualRent = latestBooking != null ? latestBooking.getRentAmount() : 0;
             double totalRent = 0;
