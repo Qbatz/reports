@@ -1701,9 +1701,8 @@ public class InvoiceService {
         FooterInfo footerInfo = new FooterInfo(Utils.dateToString(today), Utils.dateToTime(today));
 
         List<UserFilterRes> createdByFilters = createdByUsers.stream()
-                .map(i -> new UserFilterRes(NameUtils
-                        .getFullName(i.getFirstName(), i.getLastName()),
-                        i.getUserId()))
+                .map(i -> new UserFilterRes(i.getUserId(), NameUtils
+                        .getFullName(i.getFirstName(), i.getLastName())))
                 .toList();
 
         List<FloorsFilterRes> floorsFilters = allFloors.stream()

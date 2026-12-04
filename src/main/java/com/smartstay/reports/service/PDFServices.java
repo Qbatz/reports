@@ -1,5 +1,6 @@
 package com.smartstay.reports.service;
 
+import com.openhtmltopdf.outputdevice.helper.BaseRendererBuilder;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import com.smartstay.reports.config.FilesConfig;
 import com.smartstay.reports.config.UploadFileToS3;
@@ -194,6 +195,17 @@ public class PDFServices {
                             .getContextClassLoader()
                             .getResourceAsStream("fonts/ARIAL.TTF"),
                     "Arial"
+            );
+            // Real bold face: without it openhtmltopdf fakes bold by stroking the
+            // regular glyphs, which looks smudged and too dark at small sizes.
+            builder.useFont(
+                    () -> Thread.currentThread()
+                            .getContextClassLoader()
+                            .getResourceAsStream("fonts/ARIALBD.TTF"),
+                    "Arial",
+                    700,
+                    BaseRendererBuilder.FontStyle.NORMAL,
+                    true
             );
             builder.withHtmlContent(html, null);
             builder.toStream(outputStream);
