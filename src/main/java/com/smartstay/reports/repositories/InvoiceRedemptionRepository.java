@@ -9,9 +9,20 @@ import java.util.List;
 
 @Repository
 public interface InvoiceRedemptionRepository extends JpaRepository<InvoiceRedemption, Long> {
+
     @Query("""
-            SELECT ir FROM InvoiceRedemption ir WHERE ir.hostelId=:hostelId AND ir.sourceInvoiceId=:invoiceId AND 
-            ir.isActive = true
+            SELECT ir FROM InvoiceRedemption ir
+            WHERE ir.hostelId = :hostelId
+            AND ir.sourceInvoiceId=:invoiceId
+            AND ir.isActive = true
             """)
     List<InvoiceRedemption> findByHostelIdAndSourceId(String hostelId, String invoiceId);
+
+    @Query("""
+            SELECT ir FROM InvoiceRedemption ir
+            WHERE ir.hostelId = :hostelId
+            AND ir.targetInvoiceId IN (:targetInvoiceId)
+            AND ir.isActive = true
+            """)
+    List<InvoiceRedemption> findByHostelIdAndTargetInvoiceId(String hostelId, List<String> targetInvoiceId);
 }

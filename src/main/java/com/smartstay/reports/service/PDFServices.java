@@ -1,5 +1,6 @@
 package com.smartstay.reports.service;
 
+import com.openhtmltopdf.outputdevice.helper.BaseRendererBuilder;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import com.smartstay.reports.config.FilesConfig;
 import com.smartstay.reports.config.UploadFileToS3;
@@ -122,7 +123,7 @@ public class PDFServices {
             builder.useFont(
                     () -> Thread.currentThread()
                             .getContextClassLoader()
-                            .getResourceAsStream("fonts/ARIAL.ttf"),
+                            .getResourceAsStream("fonts/ARIAL.TTF"),
                     "Arial"
             );
             builder.withHtmlContent(html, null);
@@ -144,7 +145,7 @@ public class PDFServices {
             builder.useFont(
                     () -> Thread.currentThread()
                             .getContextClassLoader()
-                            .getResourceAsStream("fonts/ARIAL.ttf"),
+                            .getResourceAsStream("fonts/ARIAL.TTF"),
                     "Arial"
             );
             builder.withHtmlContent(html, null);
@@ -176,6 +177,43 @@ public class PDFServices {
 
             File pdfFile = FilesConfig.writePdf(outputStream.toByteArray(), "subscription-");
             return uploadFileToS3.uploadFileToS3(pdfFile, "subscriptions");
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to generate PDF", e);
+        }
+    }
+
+    public String generateInvoiceConsolidatedPdf(String templateName, Context context) {
+
+        String html = templateEngine.process(templateName, context);
+
+        try (ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
+
+            PdfRendererBuilder builder = new PdfRendererBuilder();
+
+            builder.useFont(
+                    () -> Thread.currentThread()
+                            .getContextClassLoader()
+                            .getResourceAsStream("fonts/ARIAL.TTF"),
+                    "Arial"
+            );
+            // Real bold face: without it openhtmltopdf fakes bold by stroking the
+            // regular glyphs, which looks smudged and too dark at small sizes.
+            builder.useFont(
+                    () -> Thread.currentThread()
+                            .getContextClassLoader()
+                            .getResourceAsStream("fonts/ARIALBD.TTF"),
+                    "Arial",
+                    700,
+                    BaseRendererBuilder.FontStyle.NORMAL,
+                    true
+            );
+            builder.withHtmlContent(html, null);
+            builder.toStream(outputStream);
+            builder.run();
+
+            File pdfFile = FilesConfig.writePdf(outputStream.toByteArray(), "invoice-consolidated-report-");
+
+            return uploadFileToS3.uploadFileToS3(pdfFile, "invoice/reports");
         } catch (Exception e) {
             throw new RuntimeException("Failed to generate PDF", e);
         }
