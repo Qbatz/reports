@@ -73,17 +73,23 @@ public class CustomersService {
 
         boolean noMatch = false;
 
-        if (sharingType != null && !sharingType.isEmpty() && rooms == null) {
+        if (sharingType != null && !sharingType.isEmpty() &&
+                (rooms == null || rooms.isEmpty())) {
+
             List<Integer> shareTypes = sharingType
                     .stream()
                     .map(Integer::parseInt)
                     .toList();
-            List<Rooms> sharingRooms = roomsService.findByHostelIdAndShareType(hostelId, shareTypes);
+
+            List<Rooms> sharingRooms = roomsService
+                    .findByHostelIdAndShareType(hostelId, shareTypes);
+
             rooms = sharingRooms == null ? new ArrayList<>() : sharingRooms
                     .stream()
                     .map(Rooms::getRoomId)
                     .filter(Objects::nonNull)
                     .toList();
+
             if (rooms.isEmpty()) {
                 noMatch = true;
             }
@@ -91,14 +97,17 @@ public class CustomersService {
 
         List<String> customerIds = null;
         if (!noMatch && search != null && !search.isEmpty()) {
+
             List<Customers> lCustomers = customersRepository
                     .findByHostelIdAndFirstNameContainingIgnoreCaseOrLastNameContainingIgnoreCase(hostelId, search, search);
+
             customerIds = lCustomers == null ? new ArrayList<>() : lCustomers
                     .stream()
                     .map(Customers::getCustomerId)
                     .filter(Objects::nonNull)
                     .distinct()
                     .toList();
+
             if (customerIds.isEmpty()) {
                 noMatch = true;
             }
