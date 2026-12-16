@@ -18,13 +18,13 @@ public class NameUtils {
     public static String getInitials(String firstName, String lastName) {
         StringBuilder initials = new StringBuilder();
 
-        if (firstName != null) {
+        if (firstName != null && !firstName.isEmpty()) {
             initials.append(firstName.toUpperCase().charAt(0));
         }
         if (lastName != null && !lastName.isEmpty()) {
             initials.append(lastName.toUpperCase().charAt(0));
         }
-        else {
+        else if (firstName != null && !firstName.isEmpty()) {
             String[] fnameArr = firstName.split(" ");
             if (fnameArr.length > 1) {
                 String lastString = fnameArr[fnameArr.length - 1];

@@ -19,6 +19,7 @@ import org.thymeleaf.context.Context;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class CustomersService {
@@ -70,33 +71,49 @@ public class CustomersService {
         Date sDate = Utils.stringToDate(startDate.replace("/", "-"), Utils.USER_INPUT_DATE_FORMAT);
         Date eDate = Utils.stringToDate(endDate.replace("/", "-"), Utils.USER_INPUT_DATE_FORMAT);
 
-        if (sharingType != null) {
+        boolean noMatch = false;
+
+        if (sharingType != null && !sharingType.isEmpty() &&
+                (rooms == null || rooms.isEmpty())) {
+
             List<Integer> shareTypes = sharingType
                     .stream()
                     .map(Integer::parseInt)
                     .toList();
-            if (rooms == null) {
-                rooms = roomsService.findByHostelIdAndShareType(hostelId, shareTypes)
-                        .stream()
-                        .map(Rooms::getRoomId)
-                        .toList();
+
+            List<Rooms> sharingRooms = roomsService
+                    .findByHostelIdAndShareType(hostelId, shareTypes);
+
+            rooms = sharingRooms == null ? new ArrayList<>() : sharingRooms
+                    .stream()
+                    .map(Rooms::getRoomId)
+                    .filter(Objects::nonNull)
+                    .toList();
+
+            if (rooms.isEmpty()) {
+                noMatch = true;
             }
         }
 
-        List<String> customerIds = new ArrayList<>();
-        if (search != null && !search.isEmpty()) {
+        List<String> customerIds = null;
+        if (!noMatch && search != null && !search.isEmpty()) {
+
             List<Customers> lCustomers = customersRepository
                     .findByHostelIdAndFirstNameContainingIgnoreCaseOrLastNameContainingIgnoreCase(hostelId, search, search);
-            if (lCustomers != null) {
-                customerIds = lCustomers
-                        .stream()
-                        .map(Customers::getCustomerId)
-                        .distinct()
-                        .toList();
+
+            customerIds = lCustomers == null ? new ArrayList<>() : lCustomers
+                    .stream()
+                    .map(Customers::getCustomerId)
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .toList();
+
+            if (customerIds.isEmpty()) {
+                noMatch = true;
             }
         }
 
-        List<BookingsV1> allBookings = bookingsService
+        List<BookingsV1> allBookings = noMatch ? new ArrayList<>() : bookingsService
                 .findAllBookingsWithFilters(hostelId, sDate, eDate, customerIds, status, rooms, floor);
 //        List<BookingsV1> listBookings = bookingsService.findBookingsByHostelIdAndStartDateAndEndDate(hostelId, sDate, eDate);
 
@@ -107,6 +124,8 @@ public class CustomersService {
         List<String> cIds = allBookings
                 .stream()
                 .map(BookingsV1::getCustomerId)
+                .filter(Objects::nonNull)
+                .distinct()
                 .toList();
 
         List<Customers> listCustomers = customersRepository.findAllById(cIds);
@@ -136,28 +155,28 @@ public class CustomersService {
         long bookingCount = 0;
 
         activeCounts = allBookings.stream()
-                .filter(i -> i.getCurrentStatus().equalsIgnoreCase(BookingStatus.CHECKIN.name()))
+                .filter(i -> BookingStatus.CHECKIN.name().equalsIgnoreCase(i.getCurrentStatus()))
                 .count();
 
         noticePeriodCount = allBookings
                 .stream()
-                .filter(i -> i.getCurrentStatus().equalsIgnoreCase(BookingStatus.NOTICE.name()))
+                .filter(i -> BookingStatus.NOTICE.name().equalsIgnoreCase(i.getCurrentStatus()))
                 .count();
 
         checkoutCount = allBookings
                 .stream()
-                .filter(i -> i.getCurrentStatus().equalsIgnoreCase(BookingStatus.VACATED.name()) ||
-                        i.getCurrentStatus().equalsIgnoreCase(BookingStatus.TERMINATED.name()))
+                .filter(i -> BookingStatus.VACATED.name().equalsIgnoreCase(i.getCurrentStatus()) ||
+                        BookingStatus.TERMINATED.name().equalsIgnoreCase(i.getCurrentStatus()))
                 .count();
 
         inactiveCount = allBookings
                 .stream()
-                .filter(i -> i.getCurrentStatus().equalsIgnoreCase(BookingStatus.CANCELLED.name()))
+                .filter(i -> BookingStatus.CANCELLED.name().equalsIgnoreCase(i.getCurrentStatus()))
                 .count();
 
         bookingCount = allBookings
                 .stream()
-                .filter(i -> i.getCurrentStatus().equalsIgnoreCase(BookingStatus.BOOKED.name()))
+                .filter(i -> BookingStatus.BOOKED.name().equalsIgnoreCase(i.getCurrentStatus()))
                 .count();
 
         HeaderInfo headerInfo = new HeaderInfo(totalTenants,

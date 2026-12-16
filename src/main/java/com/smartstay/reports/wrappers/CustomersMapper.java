@@ -50,11 +50,13 @@ public class CustomersMapper implements Function<Customers, com.smartstay.report
         if (listBooking != null) {
             BookingsV1 bookingsV1 = listBooking
                     .stream()
-                    .filter(i -> i.getCustomerId().equalsIgnoreCase(customers.getCustomerId()))
+                    .filter(i -> i.getCustomerId() != null
+                            && i.getCustomerId().equalsIgnoreCase(customers.getCustomerId()))
                     .findFirst()
                     .orElse(null);
 
             if (bookingsV1 != null) {
+                String currentStatus = bookingsV1.getCurrentStatus();
                 if (bookingsV1.getRentAmount() != null) {
                     rent = "₹" + String.valueOf(bookingsV1.getRentAmount());
                 }
@@ -68,48 +70,46 @@ public class CustomersMapper implements Function<Customers, com.smartstay.report
                     bookingDate = Utils.dateToString(bookingsV1.getBookingDate());
                 }
 
-                if (bookingsV1.getCurrentStatus().equalsIgnoreCase(BookingStatus.VACATED.name()) ||
-                        bookingsV1.getCurrentStatus().equalsIgnoreCase(BookingStatus.TERMINATED.name())) {
+                if (BookingStatus.VACATED.name().equalsIgnoreCase(currentStatus) ||
+                        BookingStatus.TERMINATED.name().equalsIgnoreCase(currentStatus)) {
                     status = "Checked out";
                 }
-                else if (bookingsV1.getCurrentStatus().equalsIgnoreCase(BookingStatus.BOOKED.name())) {
+                else if (BookingStatus.BOOKED.name().equalsIgnoreCase(currentStatus)) {
                     status = "Booked";
                 }
-                else if (bookingsV1.getCurrentStatus().equalsIgnoreCase(BookingStatus.CHECKIN.name())) {
+                else if (BookingStatus.CHECKIN.name().equalsIgnoreCase(currentStatus)) {
                     status = "Checked in";
                 }
-                else if (bookingsV1.getCurrentStatus().equalsIgnoreCase(BookingStatus.NOTICE.name())) {
+                else if (BookingStatus.NOTICE.name().equalsIgnoreCase(currentStatus)) {
                     status = "Notice";
                 }
-                else if (bookingsV1.getCurrentStatus().equalsIgnoreCase(BookingStatus.CANCELLED.name())) {
+                else if (BookingStatus.CANCELLED.name().equalsIgnoreCase(currentStatus)) {
                     status = "Cancelled";
                 }
 
-                if (!bookingsV1.getCurrentStatus().equalsIgnoreCase(BookingStatus.BOOKED.name())
-                && !bookingsV1.getCurrentStatus().equalsIgnoreCase(BookingStatus.CANCELLED.name())) {
-                    if (bookingsV1.getCurrentStatus().equalsIgnoreCase(BookingStatus.CHECKIN.name()) ||
-                            bookingsV1.getCurrentStatus().equalsIgnoreCase(BookingStatus.NOTICE.name())) {
+                if (BookingStatus.CHECKIN.name().equalsIgnoreCase(currentStatus) ||
+                        BookingStatus.NOTICE.name().equalsIgnoreCase(currentStatus)) {
+                    if (bookingsV1.getJoiningDate() != null) {
                         long duration = Utils.findNumberOfDays(bookingsV1.getJoiningDate(), new Date());
                         stayDuration = String.valueOf(duration);
                     }
-                    else if (bookingsV1.getCurrentStatus().equalsIgnoreCase(BookingStatus.VACATED.name())) {
-                        long duration = 0;
-                        if (bookingsV1.getCheckoutDate() == null) {
-                            duration = Utils.findNumberOfDays(bookingsV1.getJoiningDate(), bookingsV1.getSettlementGeneratedDate());
-                        } else {
-                            duration = Utils.findNumberOfDays(bookingsV1.getJoiningDate(), bookingsV1.getCheckoutDate());
-                        }
-
-                        stayDuration = String.valueOf(duration) +" days";
-                        checkoutDate = Utils.dateToString(bookingsV1.getCheckoutDate());
+                }
+                else if (BookingStatus.VACATED.name().equalsIgnoreCase(currentStatus)) {
+                    Date endDate = bookingsV1.getCheckoutDate() != null
+                            ? bookingsV1.getCheckoutDate()
+                            : bookingsV1.getSettlementGeneratedDate();
+                    if (bookingsV1.getJoiningDate() != null && endDate != null) {
+                        long duration = Utils.findNumberOfDays(bookingsV1.getJoiningDate(), endDate);
+                        stayDuration = String.valueOf(duration) + " days";
                     }
-
+                    checkoutDate = Utils.dateToString(bookingsV1.getCheckoutDate());
                 }
 
                 if (listBedInformations != null) {
                     BedInformations bedInformations = listBedInformations
                             .stream()
-                            .filter(i -> i.bedId().equals(bookingsV1.getBedId()))
+                            .filter(i -> i.bedId() != null &&
+                                    i.bedId().equals(bookingsV1.getBedId()))
                             .findFirst()
                             .orElse(null);
 
@@ -118,18 +118,20 @@ public class CustomersMapper implements Function<Customers, com.smartstay.report
                         floorName = bedInformations.floorName();
                         roomName = bedInformations.roomName();
 
-
-                        if (bedInformations.sharing() == 1) {
-                            sharingType = "Single sharing";
-                        }
-                        else if (bedInformations.sharing() == 2) {
-                            sharingType = "Two sharing";
-                        }
-                        else if (bedInformations.sharing() == 3) {
-                            sharingType = "Three sharing";
-                        }
-                        else {
-                            sharingType = bedInformations.sharing() + " sharing";
+                        Integer sharing = bedInformations.sharing();
+                        if (sharing != null) {
+                            if (sharing == 1) {
+                                sharingType = "Single sharing";
+                            }
+                            else if (sharing == 2) {
+                                sharingType = "Two sharing";
+                            }
+                            else if (sharing == 3) {
+                                sharingType = "Three sharing";
+                            }
+                            else {
+                                sharingType = sharing + " sharing";
+                            }
                         }
                     }
                 }
@@ -139,7 +141,8 @@ public class CustomersMapper implements Function<Customers, com.smartstay.report
         if (listTransactions != null) {
             TransactionV1 transactionV1 = listTransactions
                     .stream()
-                    .filter(i -> i.getCustomerId().equalsIgnoreCase(customers.getCustomerId()))
+                    .filter(i -> i.getCustomerId() != null
+                            && i.getCustomerId().equalsIgnoreCase(customers.getCustomerId()))
                     .findFirst()
                     .orElse(null);
             if (transactionV1 != null) {
