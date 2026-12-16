@@ -1,5 +1,7 @@
 package com.smartstay.reports.responses.invoice;
 
+import java.util.List;
+
 public record InvConsolidatedRes(String invoiceNumber,
                                  String name,
                                  String invoiceType,
@@ -10,5 +12,7 @@ public record InvConsolidatedRes(String invoiceNumber,
                                  String dueAmount,
                                  String status,
                                  String invoiceUrl,
-                                 boolean isOverdue) {
+                                 boolean isOverdue,
+                                 String redeemedAmount,
+                                 List<InvoiceRedeemedFromResponse> redeemedFrom) {
 }

@@ -959,7 +959,7 @@ public class InvoiceService {
         InvoiceHeader invoiceHeader = new InvoiceHeader(Utils.dateToString(sDate), Utils.dateToString(eDate),
                 totalInvoice, null, null, String.valueOf(totalInvoiceAmount), String.valueOf(paidAmount),
                 String.valueOf(Utils.roundOffWithTwoDigit(totalBookingAmount)), String.valueOf(outstandingAmount),
-                String.valueOf(returnInvoiceAmount), String.valueOf(cancelledAmount));
+                String.valueOf(returnInvoiceAmount), String.valueOf(cancelledAmount), null);
 
         return new InvoicePdfResponse(hostelInformation, invoiceHeader, footerInfo, listInvoiceItems);
     }
@@ -1600,6 +1600,38 @@ public class InvoiceService {
         Map<String, List<InvoicesV1>> invoicesByCustomer = invoices.stream()
                 .collect(Collectors.groupingBy(InvoicesV1::getCustomerId));
 
+        List<String> invoiceIds = invoices.stream()
+                .map(InvoicesV1::getInvoiceId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+
+        List<InvoiceRedemption> redemptions = invoiceRedemptionService
+                .getRedeemedInvoicesByInvoiceId(hostelId, invoiceIds);
+        if (redemptions == null) {
+            redemptions = new ArrayList<>();
+        }
+
+        Map<String, List<InvoiceRedemption>> redemptionsByTargetInvoice = redemptions.stream()
+                .filter(r -> r.getTargetInvoiceId() != null)
+                .collect(Collectors.groupingBy(InvoiceRedemption::getTargetInvoiceId));
+
+        List<String> sourceInvoiceIds = redemptions.stream()
+                .map(InvoiceRedemption::getSourceInvoiceId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+
+        List<InvoicesV1> sourceInvoices = findInvoices(sourceInvoiceIds);
+        if (sourceInvoices == null) {
+            sourceInvoices = new ArrayList<>();
+        }
+
+        Map<String, InvoicesV1> sourceInvoicesMap = sourceInvoices.stream()
+                .filter(i -> i.getInvoiceId() != null)
+                .collect(Collectors.toMap(InvoicesV1::getInvoiceId, Function.identity(),
+                        (existing, replacement) -> existing));
+
         Set<String> createdByUserIds = invoices.stream()
                 .map(InvoicesV1::getCreatedBy)
                 .collect(Collectors.toSet());
@@ -1644,6 +1676,7 @@ public class InvoiceService {
         double cancelledAmount = 0;
         double outstandingAmount = 0;
         double totalBookingAmount = 0;
+        double totalRedeemedAmount = 0;
 
         if (!includePaidInvoice){
             totalTenants = invoices.stream()
@@ -1657,6 +1690,12 @@ public class InvoiceService {
             double totalAmount = invoice.getTotalAmount() != null ? invoice.getTotalAmount() : 0.0;
             double invPaidAmount = invoice.getPaidAmount() != null ? invoice.getPaidAmount() : 0.0;
             double pendingAmount = totalAmount - invPaidAmount;
+            double redeemedAmount = redemptionsByTargetInvoice
+                    .getOrDefault(invoice.getInvoiceId(), List.of())
+                    .stream()
+                    .mapToDouble(r -> r.getRedemptionAmount() != null ? r.getRedemptionAmount() : 0.0)
+                    .sum();
+            totalRedeemedAmount += redeemedAmount;
 
             if (InvoiceType.BOOKING.name().equalsIgnoreCase(invoice.getInvoiceType())){
                 totalBookingAmount += totalAmount;
@@ -1676,7 +1715,7 @@ public class InvoiceService {
             }
             if (PaymentStatus.PAID.name().equalsIgnoreCase(invoice.getPaymentStatus()) ||
                     PaymentStatus.PARTIAL_PAYMENT.name().equalsIgnoreCase(invoice.getPaymentStatus())){
-                paidAmount += invPaidAmount;
+                paidAmount += invPaidAmount - redeemedAmount;
             }
             totalInvoiceAmount += totalAmount;
 
@@ -1696,7 +1735,8 @@ public class InvoiceService {
                 filterEndDate != null ? Utils.dateToString(filterEndDate) : null, totalInvoice, String.valueOf(totalTenants),
                 String.valueOf(overdueInvoicesCount), String.valueOf(totalInvoiceAmount), String.valueOf(paidAmount),
                 String.valueOf(Utils.roundOffWithTwoDigit(totalBookingAmount)), String.valueOf(outstandingAmount),
-                String.valueOf(returnInvoiceAmount), String.valueOf(cancelledAmount));
+                String.valueOf(returnInvoiceAmount), String.valueOf(cancelledAmount),
+                String.valueOf(Utils.roundOffWithTwoDigit(totalRedeemedAmount)));
 
         FooterInfo footerInfo = new FooterInfo(Utils.dateToString(today), Utils.dateToTime(today));
 
@@ -1742,7 +1782,7 @@ public class InvoiceService {
 
                     List<InvBedRes> bedResponses = buildBedResponses(bedsByRoom, customerByBed,
                             customersMap, invoicesByCustomer, latestBookingByCustomerIdMap, room, showEmptyBeds,
-                            includePaidInvoice);
+                            includePaidInvoice, redemptionsByTargetInvoice, sourceInvoicesMap);
 
                     if (!showEmptyBeds && bedResponses.isEmpty()) {
                         continue;
@@ -1795,7 +1835,7 @@ public class InvoiceService {
 
                 List<InvBedRes> bedResponses = buildBedResponses(bedsByRoom, customerByBed,
                         customersMap, invoicesByCustomer, latestBookingByCustomerIdMap, room, showEmptyBeds,
-                        includePaidInvoice);
+                        includePaidInvoice, redemptionsByTargetInvoice, sourceInvoicesMap);
 
                 if (!showEmptyBeds && bedResponses.isEmpty()) {
                     continue;
@@ -1837,7 +1877,9 @@ public class InvoiceService {
         return response;
     }
 
-    private InvConsolidatedRes toInvConsolidatedRes(InvoicesV1 invoice, Customers customer) {
+    private InvConsolidatedRes toInvConsolidatedRes(InvoicesV1 invoice, Customers customer,
+                                                    Map<String, List<InvoiceRedemption>> redemptionsByTargetInvoice,
+                                                    Map<String, InvoicesV1> sourceInvoicesMap) {
 
         if (invoice == null){
             return null;
@@ -1928,10 +1970,34 @@ public class InvoiceService {
             isOverdue = DateUtils.compareWithTwoDates(invoice.getInvoiceDueDate(), today) < 0;
         }
 
+        List<InvoiceRedemption> invoiceRedemptions = redemptionsByTargetInvoice
+                .getOrDefault(invoice.getInvoiceId(), List.of());
+
+        double redeemedAmount = 0.0;
+        List<InvoiceRedeemedFromResponse> redeemedFrom = new ArrayList<>();
+        for (InvoiceRedemption redemption : invoiceRedemptions) {
+            double amount = redemption.getRedemptionAmount() != null ? redemption.getRedemptionAmount() : 0.0;
+            redeemedAmount += amount;
+
+            InvoicesV1 sourceInvoice = redemption.getSourceInvoiceId() != null
+                    ? sourceInvoicesMap.get(redemption.getSourceInvoiceId())
+                    : null;
+            String sourceInvoiceNumber = sourceInvoice != null ? sourceInvoice.getInvoiceNumber() : null;
+            String redeemedDate = redemption.getRedeemedAt() != null
+                    ? Utils.dateToString(redemption.getRedeemedAt())
+                    : null;
+
+            redeemedFrom.add(new InvoiceRedeemedFromResponse(redemption.getSourceInvoiceId(), sourceInvoiceNumber,
+                    String.valueOf(amount), redeemedDate));
+        }
+
+        double actualPaidAmount = Utils.roundOffWithTwoDigit(paidAmount - redeemedAmount);
+
         return new InvConsolidatedRes(invoice.getInvoiceNumber(), name, invoiceType,
                 Utils.dateToString(invoice.getInvoiceStartDate()), Utils.dateToString(invoice.getInvoiceDueDate()),
-                String.valueOf(invoice.getTotalAmount()), String.valueOf(paidAmount),
-                dueAmount, paymentStatus, invoice.getInvoiceUrl(), isOverdue
+                String.valueOf(invoice.getTotalAmount()), String.valueOf(actualPaidAmount),
+                dueAmount, paymentStatus, invoice.getInvoiceUrl(), isOverdue,
+                String.valueOf(Utils.roundOffWithTwoDigit(redeemedAmount)), redeemedFrom
         );
     }
 
@@ -1941,7 +2007,9 @@ public class InvoiceService {
                                               Map<String, List<InvoicesV1>> invoicesByCustomer,
                                               Map<String, BookingsV1> latestBookingByCustomerIdMap,
                                               Rooms room, boolean showEmptyBeds,
-                                              boolean includePaidInvoice) {
+                                              boolean includePaidInvoice,
+                                              Map<String, List<InvoiceRedemption>> redemptionsByTargetInvoice,
+                                              Map<String, InvoicesV1> sourceInvoicesMap) {
 
         List<InvBedRes> bedResponses = new ArrayList<>();
 
@@ -1958,7 +2026,7 @@ public class InvoiceService {
 
             List<InvConsolidatedRes> invoiceResponses = customerInvoices
                     .stream()
-                    .map(i -> toInvConsolidatedRes(i, customer))
+                    .map(i -> toInvConsolidatedRes(i, customer, redemptionsByTargetInvoice, sourceInvoicesMap))
                     .filter(Objects::nonNull)
                     .toList();
 

@@ -44,5 +44,17 @@ public class InvoiceRedemptionService {
                 .map(i -> new RedeemedInvoiceMapper(listInvoices).apply(i))
                 .toList();
     }
+
+    public List<InvoiceRedemption> getRedeemedInvoicesByInvoiceId(String hostelId, List<String> invoicesId) {
+
+        List<InvoiceRedemption> listInvoicesApplied = invoiceRedemptionRepository
+                .findByHostelIdAndTargetInvoiceId(hostelId, invoicesId);
+
+        if (listInvoicesApplied == null) {
+            return new ArrayList<>();
+        }
+
+        return listInvoicesApplied;
+    }
 }
 

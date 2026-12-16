@@ -10,5 +10,6 @@ public record InvoiceHeader(String startDate,
                             String bookingAmount,
                             String outstandingAmount,
                             String refundedBookingAmount,
-                            String cancelledAmount) {
+                            String cancelledAmount,
+                            String redeemedAmount) {
 }
